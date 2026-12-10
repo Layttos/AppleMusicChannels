@@ -22,6 +22,7 @@ pub struct Participant {
 
 }
 
+#[warn(unused)]
 impl Channel {
     pub fn broadcast(&self, message: Message) {
         for participant in &self.participants {
@@ -101,6 +102,7 @@ impl Channel {
 
 impl Participant {
 
+    #[warn(unused)]
     pub fn whisper(&self, message: Message) {
         if let Some(connection) = &self.connection {
             if let Err(_) = connection.try_send(message.clone()) {

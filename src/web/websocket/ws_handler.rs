@@ -3,7 +3,7 @@ use axum::{extract::{State, WebSocketUpgrade, ws::{Message, WebSocket}}, respons
 use serde_json::json;
 use tokio::sync::mpsc;
 
-use crate::web::{state::AppState, websocket::{protocol::{self, Request}, requests, session::{self, Session}}};
+use crate::web::{state::AppState, websocket::{protocol::Request, requests, session::Session}};
 
 pub async fn connect(State(state): State<AppState>, ws: WebSocketUpgrade) -> impl IntoResponse {
     ws.on_upgrade(move |socket| {

@@ -1,4 +1,4 @@
-use crate::{channels::models::{Channel, Participant}, web::state::AppState};
+use crate::{web::state::AppState};
 
 mod web;
 mod channels;

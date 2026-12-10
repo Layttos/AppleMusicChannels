@@ -1,9 +1,7 @@
-use std::sync::mpsc::channel;
-
 use axum::extract::ws::Message;
 use serde_json::{Value, json};
 
-use crate::{channels::models::Channel, web::{state::AppState, websocket::{protocol::Request, session::Session}}};
+use crate::{web::{state::AppState, websocket::{protocol::Request, session::Session}}};
 
 pub async fn handle(
     request: Request,
@@ -66,7 +64,7 @@ pub async fn handle(
                 return Err("Channel does not exist (c'est ça)");
             }
 
-            manager.join(channel_id, participant);
+            let _ = manager.join(channel_id, participant);
             session.channel_id = Some(channel_id);
 
             let channel = manager.channels.get(&channel_id).ok_or("Channel not found")?;
@@ -91,7 +89,7 @@ pub async fn handle(
             let channel_id = session.channel_id.ok_or("Not in a channel")?;
             let mut manager = state.channel_manager.write().await;
             
-            let mut p = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?.clone();
+            let p = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?.clone();
             manager.leave(channel_id, user_id);
 
 
@@ -104,7 +102,7 @@ pub async fn handle(
         }
 
         Request::SetPaused { is_paused } => {
-            session.user_id.as_deref().ok_or("Not identified");
+            let _ = session.user_id.as_deref().ok_or("Not identified");
             let channel_id = session.channel_id.ok_or("Not in a channel")?;
 
             let mut manager = state.channel_manager.write().await;
