@@ -109,6 +109,11 @@ pub async fn handle(
 
             let mut manager = state.channel_manager.write().await;
             let channel = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?;
+
+            if *session.user_id.as_ref().unwrap() != channel.host_id {
+                return Err("This is a host feature");
+            }
+            
             channel.set_pause(is_paused);
 
             Ok(json!({
@@ -127,6 +132,11 @@ pub async fn handle(
 
             let mut manager = state.channel_manager.write().await;
             let channel = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?;
+
+
+            if *session.user_id.as_ref().unwrap() != channel.host_id {
+                return Err("This is a host feature");
+            }
 
             channel.set_track(track_url);
 
