@@ -87,7 +87,7 @@ impl Participant {
 
     pub fn whisper(&self, message: Message) {
         if let Some(connection) = &self.connection {
-            if let Err(error) = connection.try_send(message.clone()) {
+            if let Err(_) = connection.try_send(message.clone()) {
                 eprintln!("An error occured while trying to whisper to a participant.");
             }
         }

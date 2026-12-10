@@ -3,7 +3,7 @@ use std::sync::mpsc::channel;
 use axum::extract::ws::Message;
 use serde_json::{Value, json};
 
-use crate::web::{state::AppState, websocket::{protocol::Request, session::Session}};
+use crate::{channels::models::Channel, web::{state::AppState, websocket::{protocol::Request, session::Session}}};
 
 pub async fn handle(
     request: Request,
@@ -13,7 +13,7 @@ pub async fn handle(
 
     if let Some(id) = session.channel_id {
 
-        let manager = state.channel_manager.read().await
+        let manager = state.channel_manager.read().await;
 
         if !manager.channels.contains_key(&id) {
             session.channel_id = None;
@@ -42,7 +42,7 @@ pub async fn handle(
             }
 
             let participant = session.participant().ok_or("User not identified")?;
-            let mut manager = state.channel_manager.write().await
+            let mut manager = state.channel_manager.write().await;
 
             let id = manager.create(name, track_url, participant);
             session.channel_id = Some(id);
@@ -69,7 +69,7 @@ pub async fn handle(
             manager.join(channel_id, participant);
             session.channel_id = Some(channel_id);
 
-            let mut channel = manager.channels.get(&channel_id).ok_or("Channel not found")?;
+            let channel = manager.channels.get(&channel_id).ok_or("Channel not found")?;
             
             channel.broadcast(Message::Text(json!({
                 "event": "user_join",
@@ -87,48 +87,55 @@ pub async fn handle(
         }
 
         Request::LeaveChannel => {
-            if !session.channel_id.is_some() {
-                return Err("Not in a channel");
-            }
-
-            let participant = session.participant().ok_or("Not identified");
-            
+            let user_id = session.user_id.as_deref().ok_or("Not identified")?;
+            let channel_id = session.channel_id.ok_or("Not in a channel")?;
             let mut manager = state.channel_manager.write().await;
-            let channel_id = session.channel_id;
-            let channel = manager.channels.get(&channel_id.unwrap());
+            let channel = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?;
             
-            manager.leave(channel_id.unwrap(), &session.user_id.unwrap().to_string());
-
+            manager.leave(channel_id, user_id);
 
             Ok(json!({
                 "event": "user_leave",
                 "channel_id": channel_id,
-                "channel": channel
+                "channel": manager.channels.get(&channel_id).ok_or("Channel not found")?,
             }))
 
         }
 
         Request::SetPaused { is_paused } => {
-            if !session.channel_id.is_some() {
-                return Err("Not in a channel");
-            }
+            session.user_id.as_deref().ok_or("Not identified");
+            let channel_id = session.channel_id.ok_or("Not in a channel")?;
 
             let mut manager = state.channel_manager.write().await;
-            let channel_id = session.channel_id;
-            let channel = manager.channels.get(&channel_id.unwrap()).ok_or("Channel not found")?;
-
+            let channel = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?;
             channel.set_pause(is_paused);
 
             Ok(json!({
                 "event": "set_paused",
                 "value": is_paused,
-                "channel": channel
+                "channel": manager.channels.get(&channel_id).ok_or("Channel not found")?
             }))
 
 
         }
 
-        
+        Request::SetTrack { track_url } => {
+
+            session.user_id.as_deref().ok_or("Not identified")?;
+            let channel_id = session.channel_id.ok_or("Not in a channel")?;
+
+            let mut manager = state.channel_manager.write().await;
+            let channel = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?;
+
+            channel.set_track(track_url);
+
+            Ok(json!({
+                "event": "set_track",
+                "value": &channel.track_url,
+                "channel": manager.channels.get(&channel_id).ok_or("Channel not found")?
+            }))
+
+        }
 
     }
 
