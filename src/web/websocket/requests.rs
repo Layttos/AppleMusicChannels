@@ -63,7 +63,7 @@ pub async fn handle(
             let mut manager = state.channel_manager.write().await;
 
             if !manager.channels.contains_key(&channel_id) {
-                return Err("Channel does not exist");
+                return Err("Channel does not exist (c'est ça)");
             }
 
             manager.join(channel_id, participant);
@@ -90,14 +90,15 @@ pub async fn handle(
             let user_id = session.user_id.as_deref().ok_or("Not identified")?;
             let channel_id = session.channel_id.ok_or("Not in a channel")?;
             let mut manager = state.channel_manager.write().await;
-            let channel = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?;
             
+            let mut p = manager.channels.get_mut(&channel_id).ok_or("Channel not found")?.clone();
             manager.leave(channel_id, user_id);
+
 
             Ok(json!({
                 "event": "user_leave",
                 "channel_id": channel_id,
-                "channel": manager.channels.get(&channel_id).ok_or("Channel not found")?,
+                "channel": &p,
             }))
 
         }

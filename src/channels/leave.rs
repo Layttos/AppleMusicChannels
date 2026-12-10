@@ -14,6 +14,14 @@ impl ChannelManager {
             p.user_id != user_id
         });
 
+        channel.broadcast(Message::Text(
+            json!({
+                "event": "participant_leave",
+                "channel_id": channel_id,
+                "user_id": user_id,
+            }).to_string().into()
+        ));
+
         if channel.host_id == user_id {
             channel.broadcast(Message::Text(
                 json!({
@@ -25,14 +33,6 @@ impl ChannelManager {
             self.channels.remove(&channel_id);
             return;
         }
-
-        channel.broadcast(Message::Text(
-            json!({
-                "event": "participant_leave",
-                "channel_id": channel_id,
-                "user_id": user_id,
-            }).to_string().into()
-        ));
 
     }
 }

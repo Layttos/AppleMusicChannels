@@ -8,7 +8,7 @@ async fn main() {
 
     let state = AppState::default();
 
-    state.channel_manager.write().await.channels.insert(1, Channel {
+    /*state.channel_manager.write().await.channels.insert(1, Channel {
         host_id: "12345".to_string(),
         is_paused: false,
         track_url: "None".to_string(),
@@ -34,7 +34,7 @@ async fn main() {
                 connection: None
             },
         ],
-    });
+    });*/
 
     web::server::start(2620, state).await.unwrap();
 }

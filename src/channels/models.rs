@@ -49,6 +49,22 @@ impl Channel {
         }
     }
 
+    pub fn set_host_id(&mut self, host_id: String) {
+        for participant in &self.participants {
+            if participant.user_id == host_id {
+                self.host_id = host_id;
+                break;
+            }
+        }
+
+        self.broadcast(Message::Text(json!({
+            "event": "switch_host",
+            "value": self.host_id,
+            "channel": self
+        }).to_string().into()));
+
+    }
+
     pub fn get_participant_count(&self) -> usize {
         self.participants.len()
     }
@@ -64,7 +80,7 @@ impl Channel {
     pub fn set_pause(&mut self, paused: bool) -> bool {
         self.is_paused = paused;
         self.broadcast(Message::Text(json!({
-            "event": "set_pause",
+            "event": "set_paused",
             "value": paused,
             "channel": self
         }).to_string().into()));
@@ -74,7 +90,7 @@ impl Channel {
     pub fn set_track(&mut self, track: String) -> bool {
         self.track_url = track;
         self.broadcast(Message::Text(json!({
-            "event": "set_pause",
+            "event": "set_track",
             "value": self.track_url,
             "channel": self
         }).to_string().into()));
