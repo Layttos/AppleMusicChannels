@@ -125,7 +125,7 @@ pub async fn handle(
         Request::SetTrack { track_url, position_sec } => {
             let mut manager = state.channel_manager.write().await;
             hosted_channel(&mut manager, session)?.set_track(track_url, position_sec.0);
-            hosted_channel(&mut manager, session)?.set_pause(false, 0);
+            hosted_channel(&mut manager, session)?.set_pause(false, None);
             Ok(None)
         }
 
