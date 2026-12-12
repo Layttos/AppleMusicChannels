@@ -1,4 +1,5 @@
-use serde_json::json;
+use std::time::{SystemTime, UNIX_EPOCH};
+use serde_json::{Value, json};
 use tokio::sync::mpsc::Sender;
 use axum::extract::ws::Message;
 use serde::Serialize;
@@ -9,6 +10,8 @@ pub struct Channel {
     pub name: String,
     pub track_url: String,
     pub is_paused: bool,
+    pub position_sec: f64,
+    pub updated_at_ms: u64,
     pub participants: Vec<Participant>
 }
 
@@ -20,6 +23,10 @@ pub struct Participant {
     #[serde(skip)]
     pub connection: /*Sender<Message>*/ Option<Sender<Message>>
 
+}
+
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 #[warn(unused)]
@@ -78,24 +85,50 @@ impl Channel {
         self.name = new_name;
     }
 
-    pub fn set_pause(&mut self, paused: bool) -> bool {
-        self.is_paused = paused;
-        self.broadcast(Message::Text(json!({
-            "event": "set_paused",
-            "value": paused,
-            "channel": self
-        }).to_string().into()));
-        return self.is_paused
+    fn position_at(&self, now: u64) -> f64 {
+        if self.is_paused {
+            return self.position_sec;
+        }
+        self.position_sec + now.saturating_sub(self.updated_at_ms) as f64 / 1000.0
     }
 
-    pub fn set_track(&mut self, track: String) -> bool {
-        self.track_url = track;
+    pub fn snapshot(&self) -> Value {
+        let now = now_ms();
+        let mut channel = json!(self);
+        channel["position_sec"] = json!(self.position_at(now));
+        channel["updated_at_ms"] = json!(now);
+        channel
+    }
+
+    fn broadcast_playback(&self, event: &str, value: Value) {
         self.broadcast(Message::Text(json!({
-            "event": "set_track",
-            "value": self.track_url,
+            "event": event,
+            "value": value,
+            "position_sec": self.position_sec,
+            "updated_at_ms": self.updated_at_ms,
             "channel": self
         }).to_string().into()));
-        return self.is_paused
+    }
+
+    pub fn set_pause(&mut self, paused: bool, position_sec: Option<f64>) {
+        let now = now_ms();
+        self.position_sec = position_sec.unwrap_or_else(|| self.position_at(now));
+        self.updated_at_ms = now;
+        self.is_paused = paused;
+        self.broadcast_playback("set_paused", json!(paused));
+    }
+
+    pub fn set_track(&mut self, track: String, position_sec: f64) {
+        self.track_url = track;
+        self.position_sec = position_sec;
+        self.updated_at_ms = now_ms();
+        self.broadcast_playback("set_track", json!(self.track_url));
+    }
+
+    pub fn set_position(&mut self, position_sec: f64) {
+        self.position_sec = position_sec;
+        self.updated_at_ms = now_ms();
+        self.broadcast_playback("sync", json!(position_sec));
     }
 
 }
@@ -111,4 +144,31 @@ impl Participant {
         }
     }
 
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn late_join_and_seek_use_the_playback_clock() {
+        let mut channel = Channel {
+            host_id: "host".into(),
+            name: "test".into(),
+            track_url: "track".into(),
+            is_paused: false,
+            position_sec: 120.0,
+            updated_at_ms: 1_000,
+            participants: vec![],
+        };
+
+        assert_eq!(channel.position_at(13_000), 132.0);
+        channel.set_pause(true, Some(132.0));
+        assert_eq!(channel.position_at(channel.updated_at_ms + 12_000), 132.0);
+        channel.set_position(65.5);
+        assert_eq!(channel.snapshot()["position_sec"], 65.5);
+        channel.set_pause(false, None);
+        assert_eq!(channel.position_at(channel.updated_at_ms + 2_500), 68.0);
+    }
 }

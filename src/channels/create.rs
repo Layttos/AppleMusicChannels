@@ -1,8 +1,20 @@
-use crate::channels::{manager::ChannelManager, models::{Channel, Participant}};
+use crate::channels::{
+    manager::ChannelManager,
+    models::{Channel, Participant, now_ms},
+};
 
 impl ChannelManager {
+    pub fn create(
+        &mut self,
+        name: String,
+        track_url: String,
+        position_sec: f64,
+        host: Participant,
+    ) -> Result<u64, &'static str> {
+        if self.by_host(&host.user_id).is_some() {
+            return Err("Host already has an active channel");
+        }
 
-    pub fn create(&mut self, name: String, track_url: String, host: Participant) -> u64 {
         // changer l'id jusqu'à en trouver un bon
         while self.channels.contains_key(&self.next) {
             self.next += 1;
@@ -16,13 +28,13 @@ impl ChannelManager {
             name,
             track_url,
             is_paused: false,
+            position_sec,
+            updated_at_ms: now_ms(),
             participants: vec![host],
         };
 
         self.channels.insert(id, channel);
 
-        return id;
-
+        Ok(id)
     }
-
 }

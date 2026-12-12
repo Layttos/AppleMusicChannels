@@ -29,4 +29,8 @@ impl Session {
         })
     }
 
+    pub fn say(&self, message: Message) {
+        self.connection.try_send(message.clone());
+    }
+
 }
